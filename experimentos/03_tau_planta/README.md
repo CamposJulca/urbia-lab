@@ -79,3 +79,27 @@ python3 experimentos/03_tau_planta/analizar.py experimentos/03_tau_planta/datos/
 - Al mezclar ciclos alineados y desalineados, el ajuste no tiene sentido (τ > 2 s), así que la corrida no se usa para estimar τ.
 - Causa probable, sin confirmar: el reloj del sistema se ajustó durante la corrida (sincronización NTP). La carga se programaba con un reloj monotónico y la sonda se fechaba con el reloj de pared, a partir de un único instante de inicio.
 - Corrección: el generador marca cada subida con el reloj de pared en ese mismo momento (`subidas_epoca`), y cada sonda se alinea con la subida más cercana. Un ajuste del reloj afecta igual a la sonda y a las marcas.
+
+**Corrida 4 (20/12/2026, 150 ciclos de 8 s, con alineación por subida marcada, `datos/2026-12-20_095141_tau_rho0.875.csv`).** La alineación se mantiene estable en los 150 ciclos.
+
+## Resultado
+
+Se combinan las corridas 2 y 4 (223 subidas). Ajuste entre 0 y 2 s:
+
+```
+python3 experimentos/03_tau_planta/analizar.py datos/2026-12-20_083627_tau_rho0.875.csv \
+        datos/2026-12-20_095141_tau_rho0.875.csv --figura tau.png
+```
+
+| Corridas | Ciclos | K (ms) | τ (s) | IC95 de τ (s) |
+|---|---|---|---|---|
+| 4 | 149 | 12,8 | 0,27 | 0,17–0,47 |
+| 2 + 4 | 223 | 13,2 | **0,28** | **0,18–0,44** |
+
+- τ ≈ 0,28 s es la constante de tiempo dominante del banco a ρ = 0,875. La predicción M/D/1 era 0,15 s: el banco responde algo más lento, pero dentro del mismo orden de magnitud.
+- Más allá de 2 s, el retardo sigue subiendo lentamente (13 → 15–16 ms a los 3 s). Puede haber un segundo modo lento de la cola; el ajuste de 0 a 2 s captura el modo rápido dominante.
+- El valor central coincide con el peor caso que se venía usando en la simulación (0,3 s). La cota superior (0,44 s) es la que decide ρ_max.
+
+**Efecto en ρ_max** (regulador por ventana, ráfaga 500, `make tau-medido`): con τ = 0,3 s, a ρ = 0,85 el lazo asienta en 2,62 s y deja 2,4 s al monitor. Con τ = 0,45 s, asienta en 3,76 s y no cumple. Propuesta:
+- ρ_max = 0,85 con el valor central de τ;
+- ρ_max = 0,80 si se exige cumplir en todo el IC95.

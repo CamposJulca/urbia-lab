@@ -25,7 +25,7 @@ tests/                  pruebas de las funciones puras (pytest)
 |---|---|---|
 | 01 | ¿Cuánto tarda de verdad un medidor OVS en cambiar la tasa? | Hecho (19/12/2026): subir 8,4 ms, bajar 126 ms |
 | 02 | ¿Ese desfase al bajar lo fija el tamaño de ráfaga del medidor? | Hecho (19/12/2026): sí, desfase ≈ ráfaga / exceso de carga (R² = 0,999) |
-| 03 | ¿Cuánto vale la constante de tiempo τ de la planta? | Parcial (20/12/2026): τ entre 0,15 y 0,6 s; central 0,3–0,45 s |
+| 03 | ¿Cuánto vale la constante de tiempo τ de la planta? | Hecho (20/12/2026): τ = 0,28 s, IC95 0,18–0,44 s (223 subidas) |
 | 04 | ¿El regulador por ventana funciona contra el OVS real? | Pendiente |
 
 ## Requisitos
