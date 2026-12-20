@@ -44,6 +44,9 @@ def enviar(
     t0_epoca, t0 = time.time(), time.perf_counter()
     proximo = 0.0
     enviados = [0, 0]
+    mitad_s = periodo / 2
+    subidas_epoca: list[float] = []
+    ultima_mitad = 0
     while True:
         # Proceso de Poisson no homogéneo, constante a tramos: la tasa vale en el instante actual.
         proximo += rng.expovariate(tasa_en(proximo, pps0, pps1, periodo))
@@ -52,6 +55,14 @@ def enviar(
         espera = t0 + proximo - time.perf_counter()
         if espera > 0:
             time.sleep(espera)
+        # Marca cada subida con el reloj de pared de ese momento (el mismo que usa ping -D).
+        # Así un ajuste del reloj del sistema durante la corrida no desalinea sonda y carga.
+        mitad_actual = int(proximo // mitad_s)
+        for k in range(ultima_mitad + 1, mitad_actual + 1):
+            if k % 2 == 1:
+                atraso = time.perf_counter() - (t0 + k * mitad_s)
+                subidas_epoca.append(time.time() - atraso)
+        ultima_mitad = mitad_actual
         s.sendto(datos, (destino, puerto))
         enviados[(proximo % periodo) >= periodo / 2] += 1
     s.close()
@@ -62,6 +73,7 @@ def enviar(
         "ciclos": ciclos,
         "pps_real_bajo": enviados[0] / mitad,
         "pps_real_alto": enviados[1] / mitad,
+        "subidas_epoca": subidas_epoca,
     }
 
 

@@ -37,3 +37,12 @@ def test_carga_respeta_tasas_en_media():
 def test_linea_ping_en_espanol():
     linea = "[1734662400.5] 64 bytes desde 10.99.0.2: icmp_seq=1 ttl=64 tiempo=0,045 ms"
     assert leer_linea_ping(linea) == (1734662400.5, 0.045)
+
+
+def test_carga_marca_cada_subida():
+    r = enviar("127.0.0.1", 9, pps0=300, pps1=300, periodo=0.4, ciclos=3, carga_util=10, semilla=2)
+    s = r["subidas_epoca"]
+    assert len(s) == 3
+    diferencias = [b - a for a, b in zip(s, s[1:], strict=False)]
+    assert all(d == pytest.approx(0.4, abs=0.03) for d in diferencias)
+    assert s[0] - r["t_inicio_epoca"] == pytest.approx(0.2, abs=0.03)

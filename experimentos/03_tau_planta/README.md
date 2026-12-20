@@ -71,3 +71,11 @@ python3 experimentos/03_tau_planta/analizar.py experimentos/03_tau_planta/datos/
 - Si τ ≈ 0,45 s, ρ_max = 0,85 ya no deja 1,5 s al monitor: hace falta ρ_max = 0,80 con ráfaga pequeña.
 - Si τ ≈ 0,3 s, ρ_max = 0,85 se sostiene.
 - La decisión sobre ρ_max depende de cerrar τ.
+
+**Corrida 3 (20/12/2026, 300 ciclos de 8 s, `datos/2026-12-20_090005_tau_rho0.875.csv`): inválida por desalineación.**
+
+- Desde más o menos el ciclo 50 (unos 7 minutos), la subida del retardo aparece cerca de 1 s más tarde de lo que marca el guion, y se mantiene así hasta el final.
+- En los ciclos 1–50 la subida empieza en el primer segundo, como en la corrida 2.
+- Al mezclar ciclos alineados y desalineados, el ajuste no tiene sentido (τ > 2 s), así que la corrida no se usa para estimar τ.
+- Causa probable, sin confirmar: el reloj del sistema se ajustó durante la corrida (sincronización NTP). La carga se programaba con un reloj monotónico y la sonda se fechaba con el reloj de pared, a partir de un único instante de inicio.
+- Corrección: el generador marca cada subida con el reloj de pared en ese mismo momento (`subidas_epoca`), y cada sonda se alinea con la subida más cercana. Un ajuste del reloj afecta igual a la sonda y a las marcas.

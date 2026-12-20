@@ -14,6 +14,7 @@ Uso (desde la raíz del repositorio):
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import subprocess
@@ -93,14 +94,19 @@ def medir(rho0: float, rho1: float, periodo: float, ciclos: int, intervalo: floa
     lecturas = sonda.detener()
 
     mitad = periodo / 2
+    subidas = info.pop("subidas_epoca")
     n = 0
     for epoca, rtt in lecturas:
-        t = epoca - info["t_inicio_epoca"]
-        if not 0 <= t < periodo * ciclos:
+        # Ciclo = la subida más cercana; t relativo a ella, dentro de [-mitad, mitad).
+        c = bisect.bisect_left(subidas, epoca - mitad)
+        if c >= len(subidas):
             continue
-        ciclo = int(t // periodo)
-        w.fila({"ciclo": ciclo, "t_desde_subida_s": round(t - ciclo * periodo - mitad, 4), "rtt_ms": rtt})
+        t_rel = epoca - subidas[c]
+        if not -mitad <= t_rel < mitad:
+            continue
+        w.fila({"ciclo": c, "t_desde_subida_s": round(t_rel, 4), "rtt_ms": rtt})
         n += 1
+    info["subidas_marcadas"] = len(subidas)
     # La sonda también ocupa el enlace: cada eco ICMP son 98 B en la capa de enlace.
     sonda_kbit = n / (periodo * ciclos) * BYTES_SONDA * 8 / 1000
     carga_kbit = [p * BYTES_CARGA * 8 / 1000 for p in (info["pps_real_bajo"], info["pps_real_alto"])]
@@ -144,8 +150,8 @@ def main() -> int:
     if info["sondas"] == 0:
         raise RuntimeError("No se registró ninguna sonda: revisa el archivo .ping.txt")
     print(
-        f"Listo: {salida}  ({info['sondas']} sondas; pps reales {info['pps_real_bajo']:.1f} / "
-        f"{info['pps_real_alto']:.1f})"
+        f"Listo: {salida}  ({info['sondas']} sondas; ρ efectivo {info['rho_efectivo_bajo']:.3f} / "
+        f"{info['rho_efectivo_alto']:.3f}, sonda incluida)"
     )
     return 0
 
