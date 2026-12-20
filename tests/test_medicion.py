@@ -37,3 +37,13 @@ def test_media_cola():
 def test_spec_medidor():
     assert Medidor(5000).spec() == "meter=1,kbps,band=type=drop,rate=5000"
     assert Medidor(5000, 1000).spec() == "meter=1,kbps,burst,band=type=drop,rate=5000,burst_size=1000"
+
+
+def test_devolver_al_usuario_sin_sudo_no_hace_nada(tmp_path, monkeypatch):
+    from urbia_lab.registro import devolver_al_usuario
+
+    monkeypatch.delenv("SUDO_UID", raising=False)
+    f = tmp_path / "x.csv"
+    f.write_text("a")
+    devolver_al_usuario(f)  # no debe fallar ni cambiar nada
+    assert f.read_text() == "a"

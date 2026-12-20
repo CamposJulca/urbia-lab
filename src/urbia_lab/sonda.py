@@ -48,6 +48,9 @@ class Sonda:
         except subprocess.TimeoutExpired:
             self._p.kill()
         self._f.close()
+        from .registro import devolver_al_usuario
+
+        devolver_al_usuario(self.archivo)
         lineas = self.archivo.read_text().splitlines()
         return [r for r in map(leer_linea_ping, lineas) if r is not None]
 
