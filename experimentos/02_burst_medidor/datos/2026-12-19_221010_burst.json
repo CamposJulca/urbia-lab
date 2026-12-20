@@ -1,0 +1,21 @@
+{
+  "fecha": "2026-12-19T22:10:10",
+  "kernel": "6.12.117-1-MANJARO",
+  "python": "3.14.10",
+  "ovs": "ovs-vsctl (Open vSwitch) 4.0.0",
+  "iperf3": "iperf 3.22.1 (cJSON 1.7.15)",
+  "parametros": {
+    "repeticiones": 10,
+    "tasa_udp": "50M",
+    "rafagas": "500,1000,2500,5000,10000",
+    "alta_kbps": 20000,
+    "baja_kbps": 5000,
+    "rafagas_kbits": [
+      500,
+      1000,
+      2500,
+      5000,
+      10000
+    ]
+  }
+}
