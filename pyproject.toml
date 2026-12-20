@@ -13,7 +13,7 @@ authors = [{ name = "Cristhiam Daniel Campos Julca" }]
 dependencies = []
 
 [project.optional-dependencies]
-analisis = ["pandas>=2", "matplotlib>=3.7"]
+analisis = ["pandas>=2", "matplotlib>=3.7", "scipy>=1.10"]
 dev = ["pytest>=7", "ruff>=0.4"]
 
 [tool.setuptools.packages.find]

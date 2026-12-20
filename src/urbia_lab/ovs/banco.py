@@ -67,10 +67,14 @@ class Banco:
         with Banco(Medidor(20000)) as b:
             b.fijar_medidor(Medidor(5000))
             bytes_rx = b.rx_bytes()
+
+    Con ``medidor_inicial=None`` el puente reenvía sin medidor; con ``iperf=False``
+    no se arranca el flujo UDP de prueba (cada experimento genera su propia carga).
     """
 
-    medidor_inicial: Medidor
+    medidor_inicial: Medidor | None = None
     tasa_udp: str = "50M"
+    iperf: bool = True
     _procs: list[subprocess.Popen] = field(default_factory=list, init=False)
 
     # -- montaje -----------------------------------------------------------
@@ -80,7 +84,8 @@ class Banco:
         self.desmontar()  # restos de una corrida interrumpida
         try:
             self._montar_red()
-            self._arrancar_trafico()
+            if self.iperf:
+                self._arrancar_trafico()
         except BaseException:
             self.desmontar()
             raise
@@ -106,8 +111,9 @@ class Banco:
         p1 = _run(["ovs-vsctl", "get", "Interface", V1P, "ofport"]).strip()
         p2 = _run(["ovs-vsctl", "get", "Interface", V2P, "ofport"]).strip()
         _run(["ovs-ofctl", *OF, "del-flows", PUENTE])
-        _run(["ovs-ofctl", *OF, "add-meter", PUENTE, self.medidor_inicial.spec()])
-        _run(["ovs-ofctl", *OF, "add-flow", PUENTE, f"in_port={p1},udp,actions=meter:1,output:{p2}"])
+        if self.medidor_inicial is not None:
+            _run(["ovs-ofctl", *OF, "add-meter", PUENTE, self.medidor_inicial.spec()])
+            _run(["ovs-ofctl", *OF, "add-flow", PUENTE, f"in_port={p1},udp,actions=meter:1,output:{p2}"])
         _run(["ovs-ofctl", *OF, "add-flow", PUENTE, "priority=0,actions=NORMAL"])
 
     def _arrancar_trafico(self) -> None:
@@ -163,6 +169,30 @@ class Banco:
         _esperar_que_no_existan((V1, V1P, V2, V2P))
 
     # -- operación ---------------------------------------------------------
+    def limitar_enlace(self, tasa_kbit: int, cola_bytes: int = 200_000) -> None:
+        """Convierte la salida hacia h2 en un cuello de botella con cola FIFO.
+
+        tbf con ráfaga de un solo paquete: sirve los paquetes uno a uno a ``tasa_kbit``
+        y encola hasta ``cola_bytes``. Solo afecta el sentido h1 -> h2.
+        """
+        _run(
+            [
+                "tc",
+                "qdisc",
+                "replace",
+                "dev",
+                V2P,
+                "root",
+                "tbf",
+                "rate",
+                f"{tasa_kbit}kbit",
+                "burst",
+                "1600",
+                "limit",
+                str(cola_bytes),
+            ]
+        )
+
     def fijar_medidor(self, m: Medidor) -> None:
         _run(["ovs-ofctl", *OF, "mod-meter", PUENTE, m.spec()])
 

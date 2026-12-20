@@ -12,6 +12,8 @@ src/urbia_lab/          paquete Python (sin dependencias externas)
   ovs/medicion.py       medición de confirmación vs. cambio real de un medidor
   registro.py           CSV + metadatos (versiones de kernel, OVS, iperf3)
   progreso.py           barra de progreso en la terminal
+  carga.py              generador UDP de Poisson con tasa en onda cuadrada
+  sonda.py              sonda ping y lectura de sus líneas
 sim/lazo/               simulación en C del lazo cerrado (dos reguladores, varios actuadores)
 experimentos/NN_*/      un mini trabajo por carpeta: guion, datos y README con el resultado
 tests/                  pruebas de las funciones puras (pytest)
@@ -23,7 +25,7 @@ tests/                  pruebas de las funciones puras (pytest)
 |---|---|---|
 | 01 | ¿Cuánto tarda de verdad un medidor OVS en cambiar la tasa? | Hecho (19/12/2026): subir 8,4 ms, bajar 126 ms |
 | 02 | ¿Ese desfase al bajar lo fija el tamaño de ráfaga del medidor? | Hecho (19/12/2026): sí, desfase ≈ ráfaga / exceso de carga (R² = 0,999) |
-| 03 | ¿Cuánto vale la constante de tiempo τ de la planta? | Pendiente |
+| 03 | ¿Cuánto vale la constante de tiempo τ de la planta? | Guion listo; falta correrlo |
 | 04 | ¿El regulador por ventana funciona contra el OVS real? | Pendiente |
 
 ## Requisitos
