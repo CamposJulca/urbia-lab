@@ -23,8 +23,5 @@ ovs: lazo
 ovs-burst: lazo
 	./lazo -s 0.0016 -b 0.2 -a A_medidor=0.001 -a OVS_burst500_30ms=0.03 -a OVS_defecto_129ms=0.129 > resultados/barrido_ovs_burst_banco.csv
 
-ovs-burst: lazo
-	./lazo -s 0.0016 -b 0.2 -a A_medidor=0.001 -a OVS_burst500_30ms=0.03 -a OVS_defecto_129ms=0.129 > resultados/barrido_ovs_burst_banco.csv
-
 clean:
 	rm -f lazo lazo_dt05
