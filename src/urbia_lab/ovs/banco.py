@@ -1,0 +1,164 @@
+"""Banco OVS aislado: dos espacios de red unidos por un puente Open vSwitch.
+
+    h1 (netns) --veth-- br-prueba (OVS, OpenFlow 1.3) --veth-- h2 (netns)
+
+El tráfico UDP de h1 a h2 pasa por el medidor 1. Todo es local a la máquina:
+no toca interfaces físicas ni la red real. Requiere root.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import time
+from dataclasses import dataclass, field
+
+PUENTE = "br-prueba"
+NS1, NS2 = "urbia_h1", "urbia_h2"
+V1, V1P, V2, V2P = "uv1", "uv1p", "uv2", "uv2p"
+IP1, IP2 = "10.99.0.1", "10.99.0.2"
+OF = ["-O", "OpenFlow13"]
+
+
+def _run(args: list[str], check: bool = True) -> str:
+    """Ejecuta un comando sin shell y devuelve su salida estándar."""
+    res = subprocess.run(args, check=check, capture_output=True, text=True)
+    return res.stdout
+
+
+@dataclass(frozen=True)
+class Medidor:
+    """Configuración de un medidor OpenFlow con banda de descarte.
+
+    rate_kbps: tasa de la banda.
+    burst_kbits: tamaño de ráfaga; None deja el valor por defecto de OVS.
+    """
+
+    rate_kbps: int
+    burst_kbits: int | None = None
+
+    def spec(self, meter_id: int = 1) -> str:
+        flags = "kbps,burst" if self.burst_kbits is not None else "kbps"
+        banda = f"type=drop,rate={self.rate_kbps}"
+        if self.burst_kbits is not None:
+            banda += f",burst_size={self.burst_kbits}"
+        return f"meter={meter_id},{flags},band={banda}"
+
+
+@dataclass
+class Banco:
+    """Monta el banco al entrar y lo desmonta al salir (también ante errores).
+
+    Uso:
+        with Banco(Medidor(20000)) as b:
+            b.fijar_medidor(Medidor(5000))
+            bytes_rx = b.rx_bytes()
+    """
+
+    medidor_inicial: Medidor
+    tasa_udp: str = "50M"
+    _procs: list[subprocess.Popen] = field(default_factory=list, init=False)
+
+    # -- montaje -----------------------------------------------------------
+    def __enter__(self) -> Banco:
+        if os.geteuid() != 0:
+            raise PermissionError("El banco necesita root: ejecútalo con sudo.")
+        self.desmontar()  # restos de una corrida interrumpida
+        try:
+            self._montar_red()
+            self._arrancar_trafico()
+        except BaseException:
+            self.desmontar()
+            raise
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.desmontar()
+
+    def _montar_red(self) -> None:
+        _run(["ovs-vsctl", "add-br", PUENTE, "--", "set", "bridge", PUENTE, "protocols=OpenFlow13"])
+        for ns in (NS1, NS2):
+            _run(["ip", "netns", "add", ns])
+        _run(["ip", "link", "add", V1, "type", "veth", "peer", "name", V1P])
+        _run(["ip", "link", "add", V2, "type", "veth", "peer", "name", V2P])
+        _run(["ip", "link", "set", V1, "netns", NS1])
+        _run(["ip", "link", "set", V2, "netns", NS2])
+        _run(["ovs-vsctl", "add-port", PUENTE, V1P, "--", "add-port", PUENTE, V2P])
+        for v in (V1P, V2P):
+            _run(["ip", "link", "set", v, "up"])
+        for ns, v, ip in ((NS1, V1, IP1), (NS2, V2, IP2)):
+            _run(["ip", "netns", "exec", ns, "ip", "addr", "add", f"{ip}/24", "dev", v])
+            _run(["ip", "netns", "exec", ns, "ip", "link", "set", v, "up"])
+        p1 = _run(["ovs-vsctl", "get", "Interface", V1P, "ofport"]).strip()
+        p2 = _run(["ovs-vsctl", "get", "Interface", V2P, "ofport"]).strip()
+        _run(["ovs-ofctl", *OF, "del-flows", PUENTE])
+        _run(["ovs-ofctl", *OF, "add-meter", PUENTE, self.medidor_inicial.spec()])
+        _run(["ovs-ofctl", *OF, "add-flow", PUENTE, f"in_port={p1},udp,actions=meter:1,output:{p2}"])
+        _run(["ovs-ofctl", *OF, "add-flow", PUENTE, "priority=0,actions=NORMAL"])
+
+    def _arrancar_trafico(self) -> None:
+        dev = subprocess.DEVNULL
+        self._procs.append(
+            subprocess.Popen(["ip", "netns", "exec", NS2, "iperf3", "-s"], stdout=dev, stderr=dev)
+        )
+        time.sleep(0.5)
+        # iperf3 no acepta duraciones de más de 86 400 s.
+        self._procs.append(
+            subprocess.Popen(
+                [
+                    "ip",
+                    "netns",
+                    "exec",
+                    NS1,
+                    "iperf3",
+                    "-u",
+                    "-c",
+                    IP2,
+                    "-b",
+                    self.tasa_udp,
+                    "-t",
+                    "3600",
+                    "-l",
+                    "1200",
+                ],
+                stdout=dev,
+                stderr=dev,
+            )
+        )
+        time.sleep(2.0)
+        if self.tasa_kbps(0.5) < 100:
+            raise RuntimeError("No pasa tráfico por el banco: revisa iperf3 y OVS.")
+
+    def desmontar(self) -> None:
+        for p in self._procs:
+            p.terminate()
+        for p in self._procs:
+            try:
+                p.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        self._procs.clear()
+        _run(["ovs-vsctl", "--if-exists", "del-br", PUENTE], check=False)
+        for ns in (NS1, NS2):
+            _run(["ip", "netns", "del", ns], check=False)
+
+    # -- operación ---------------------------------------------------------
+    def fijar_medidor(self, m: Medidor) -> None:
+        _run(["ovs-ofctl", *OF, "mod-meter", PUENTE, m.spec()])
+
+    def orden_medidor(self, m: Medidor) -> subprocess.Popen:
+        """Lanza mod-meter sin esperar, para medir cuándo vuelve la confirmación."""
+        return subprocess.Popen(
+            ["ovs-ofctl", *OF, "mod-meter", PUENTE, m.spec()],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    def rx_bytes(self) -> int:
+        out = _run(["ip", "netns", "exec", NS2, "cat", f"/sys/class/net/{V2}/statistics/rx_bytes"])
+        return int(out)
+
+    def tasa_kbps(self, segundos: float = 0.5) -> float:
+        b0, t0 = self.rx_bytes(), time.perf_counter()
+        time.sleep(segundos)
+        return (self.rx_bytes() - b0) * 8 / 1000 / (time.perf_counter() - t0)

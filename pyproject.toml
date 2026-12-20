@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "urbia-lab"
+version = "0.1.0"
+description = "Banco SDN, simulación del lazo y mini experimentos del proyecto doctoral UrbIA (UNAL)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Cristhiam Daniel Campos Julca" }]
+dependencies = []
+
+[project.optional-dependencies]
+analisis = ["pandas>=2", "matplotlib>=3.7"]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "PLW1510"]
+
+[tool.ruff.lint.per-file-ignores]
+"experimentos/*/*.py" = ["E402"]  # añaden src/ al path antes de importar (deben correr con sudo sin instalar)

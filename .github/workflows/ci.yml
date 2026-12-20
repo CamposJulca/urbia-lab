@@ -1,0 +1,18 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest ruff
+      - run: ruff check .
+      - run: pytest -q
+      - name: Simulación compila y reproduce el barrido del actuador medido
+        run: |
+          cd sim/lazo && make lazo
+          ./lazo -s 0.0016 -b 0.2 -a A_medidor=0.001 -a OVS_medido_129ms=0.129 > /tmp/ovs.csv
+          cmp /tmp/ovs.csv resultados/barrido_ovs_banco.csv
