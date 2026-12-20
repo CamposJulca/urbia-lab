@@ -4,7 +4,7 @@
 Cuello de botella: tbf a 1 Mb/s con cola FIFO en la salida hacia h2. Carga: llegadas
 de Poisson de paquetes de 625 B en la capa de enlace (5 ms de servicio), así que la
 utilización ρ equivale a ρ·200 paquetes/s. La tasa alterna entre ρ0 y ρ1 en onda
-cuadrada; cada subida es un escalón y se promedian todos. Una sonda ping cada 10 ms
+cuadrada; cada subida es un escalón y se promedian todos. Una sonda ping cada 50 ms
 mide el retardo.
 
 Uso (desde la raíz del repositorio):
@@ -32,12 +32,14 @@ from urbia_lab.sonda import Sonda, comprobar_sonda
 CAPACIDAD_KBIT = 1000
 CARGA_UTIL = 583  # + 8 UDP + 20 IP + 14 Ethernet = 625 B = 5000 bit = 5 ms a 1 Mb/s
 SERVICIO_S = 0.005
+BYTES_CARGA = 625
+BYTES_SONDA = 98  # eco ICMP de 56 B de datos + 8 ICMP + 20 IP + 14 Ethernet
 
 
-def medir(rho0: float, rho1: float, periodo: float, ciclos: int, w, crudo: Path) -> dict:
+def medir(rho0: float, rho1: float, periodo: float, ciclos: int, intervalo: float, w, crudo: Path) -> dict:
     duracion = periodo * ciclos
     comprobar_sonda(NS1, IP2, crudo)
-    sonda = Sonda(NS1, IP2, 0.01, crudo)
+    sonda = Sonda(NS1, IP2, intervalo, crudo)
     time.sleep(0.5)
     env = dict(os.environ, PYTHONPATH=str(SRC))
     print(
@@ -99,15 +101,29 @@ def medir(rho0: float, rho1: float, periodo: float, ciclos: int, w, crudo: Path)
         ciclo = int(t // periodo)
         w.fila({"ciclo": ciclo, "t_desde_subida_s": round(t - ciclo * periodo - mitad, 4), "rtt_ms": rtt})
         n += 1
-    return info | {"sondas": n}
+    # La sonda también ocupa el enlace: cada eco ICMP son 98 B en la capa de enlace.
+    sonda_kbit = n / (periodo * ciclos) * BYTES_SONDA * 8 / 1000
+    carga_kbit = [p * BYTES_CARGA * 8 / 1000 for p in (info["pps_real_bajo"], info["pps_real_alto"])]
+    return info | {
+        "sondas": n,
+        "sondas_por_s": n / (periodo * ciclos),
+        "rho_efectivo_bajo": (carga_kbit[0] + sonda_kbit) / CAPACIDAD_KBIT,
+        "rho_efectivo_alto": (carga_kbit[1] + sonda_kbit) / CAPACIDAD_KBIT,
+    }
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rho0", type=float, default=0.5)
     ap.add_argument("--rho1", type=float, default=0.875)
-    ap.add_argument("--periodo", type=float, default=4.0, help="s por ciclo; cada mitad debe durar > 5τ")
-    ap.add_argument("--ciclos", type=int, default=150)
+    ap.add_argument("--periodo", type=float, default=8.0, help="s por ciclo; cada mitad debe durar > 5τ")
+    ap.add_argument("--ciclos", type=int, default=75)
+    ap.add_argument(
+        "--sonda-intervalo",
+        type=float,
+        default=0.05,
+        help="s entre sondas; cada sonda carga el enlace (a 0,01 s, unos 4 puntos de ρ)",
+    )
     a = ap.parse_args()
 
     salida = ruta_salida(AQUI / "datos", f"tau_rho{a.rho1}")
@@ -121,7 +137,9 @@ def main() -> int:
         EscritorCSV(salida, ["ciclo", "t_desde_subida_s", "rtt_ms"]) as w,
     ):
         b.limitar_enlace(CAPACIDAD_KBIT)
-        info = medir(a.rho0, a.rho1, a.periodo, a.ciclos, w, salida.with_suffix(".ping.txt"))
+        info = medir(
+            a.rho0, a.rho1, a.periodo, a.ciclos, a.sonda_intervalo, w, salida.with_suffix(".ping.txt")
+        )
     guardar_metadatos(salida, params | {"corrida": info})
     if info["sondas"] == 0:
         raise RuntimeError("No se registró ninguna sonda: revisa el archivo .ping.txt")
