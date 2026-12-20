@@ -6,3 +6,4 @@ __pycache__/
 sim/lazo/lazo
 sim/lazo/lazo_dt05
 *.egg-info/
+*.ping.txt

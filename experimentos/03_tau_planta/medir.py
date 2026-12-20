@@ -27,16 +27,17 @@ sys.path.insert(0, str(SRC))
 
 from urbia_lab.ovs.banco import IP2, NS1, Banco
 from urbia_lab.registro import EscritorCSV, guardar_metadatos, ruta_salida
-from urbia_lab.sonda import lanzar_ping, leer_linea_ping
+from urbia_lab.sonda import Sonda, comprobar_sonda
 
 CAPACIDAD_KBIT = 1000
 CARGA_UTIL = 583  # + 8 UDP + 20 IP + 14 Ethernet = 625 B = 5000 bit = 5 ms a 1 Mb/s
 SERVICIO_S = 0.005
 
 
-def medir(rho0: float, rho1: float, periodo: float, ciclos: int, w) -> dict:
+def medir(rho0: float, rho1: float, periodo: float, ciclos: int, w, crudo: Path) -> dict:
     duracion = periodo * ciclos
-    ping = lanzar_ping(NS1, IP2, 0.01, duracion + 2)
+    comprobar_sonda(NS1, IP2, crudo)
+    sonda = Sonda(NS1, IP2, 0.01, crudo)
     time.sleep(0.5)
     env = dict(os.environ, PYTHONPATH=str(SRC))
     print(
@@ -87,20 +88,16 @@ def medir(rho0: float, rho1: float, periodo: float, ciclos: int, w) -> dict:
     if carga.returncode != 0:
         raise RuntimeError(f"El generador de carga falló: {err.strip()}")
     info = json.loads(out.strip().splitlines()[-1])
-    ping.terminate()
-    salida, _ = ping.communicate(timeout=10)
+    lecturas = sonda.detener()
 
     mitad = periodo / 2
     n = 0
-    for linea in salida.splitlines():
-        r = leer_linea_ping(linea)
-        if r is None:
-            continue
-        t = r[0] - info["t_inicio_epoca"]
+    for epoca, rtt in lecturas:
+        t = epoca - info["t_inicio_epoca"]
         if not 0 <= t < periodo * ciclos:
             continue
         ciclo = int(t // periodo)
-        w.fila({"ciclo": ciclo, "t_desde_subida_s": round(t - ciclo * periodo - mitad, 4), "rtt_ms": r[1]})
+        w.fila({"ciclo": ciclo, "t_desde_subida_s": round(t - ciclo * periodo - mitad, 4), "rtt_ms": rtt})
         n += 1
     return info | {"sondas": n}
 
@@ -124,8 +121,10 @@ def main() -> int:
         EscritorCSV(salida, ["ciclo", "t_desde_subida_s", "rtt_ms"]) as w,
     ):
         b.limitar_enlace(CAPACIDAD_KBIT)
-        info = medir(a.rho0, a.rho1, a.periodo, a.ciclos, w)
+        info = medir(a.rho0, a.rho1, a.periodo, a.ciclos, w, salida.with_suffix(".ping.txt"))
     guardar_metadatos(salida, params | {"corrida": info})
+    if info["sondas"] == 0:
+        raise RuntimeError("No se registró ninguna sonda: revisa el archivo .ping.txt")
     print(
         f"Listo: {salida}  ({info['sondas']} sondas; pps reales {info['pps_real_bajo']:.1f} / "
         f"{info['pps_real_alto']:.1f})"

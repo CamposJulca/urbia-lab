@@ -32,3 +32,8 @@ def test_carga_respeta_tasas_en_media():
     r = enviar("127.0.0.1", 9, pps0=200, pps1=600, periodo=1.0, ciclos=2, carga_util=10, semilla=1)
     assert r["pps_real_bajo"] == pytest.approx(200, rel=0.25)
     assert r["pps_real_alto"] == pytest.approx(600, rel=0.25)
+
+
+def test_linea_ping_en_espanol():
+    linea = "[1734662400.5] 64 bytes desde 10.99.0.2: icmp_seq=1 ttl=64 tiempo=0,045 ms"
+    assert leer_linea_ping(linea) == (1734662400.5, 0.045)
