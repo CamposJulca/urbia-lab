@@ -1,0 +1,28 @@
+{
+  "fecha": "2026-12-20T08:46:30",
+  "kernel": "6.12.117-1-MANJARO",
+  "python": "3.14.10",
+  "ovs": "ovs-vsctl (Open vSwitch) 4.0.0",
+  "iperf3": "iperf 3.22.1 (cJSON 1.7.15)",
+  "parametros": {
+    "rho0": 0.5,
+    "rho1": 0.875,
+    "periodo": 8.0,
+    "ciclos": 75,
+    "sonda_intervalo": 0.05,
+    "capacidad_kbit": 1000,
+    "carga_util_bytes": 583,
+    "servicio_s": 0.005,
+    "corrida": {
+      "t_inicio_epoca": 1797773789.805562,
+      "periodo_s": 8.0,
+      "ciclos": 75,
+      "pps_real_bajo": 99.33,
+      "pps_real_alto": 176.48,
+      "sondas": 10938,
+      "sondas_por_s": 18.23,
+      "rho_efectivo_bajo": 0.51094232,
+      "rho_efectivo_alto": 0.89669232
+    }
+  }
+}
