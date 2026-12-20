@@ -45,4 +45,29 @@ python3 experimentos/03_tau_planta/analizar.py experimentos/03_tau_planta/datos/
 - Solo llegaron unas 65 sondas/s de las 100 programadas, por igual en ambas fases, así que no son pérdidas en la cola.
 - Fe de erratas: la corrida del 19/12 a las 22:43 no registró sondas. `ping` escribía en español y llenaba la tubería; ya está corregido.
 
-**Resultado (corrida 2).** Pendiente.
+**Corrida 2 (20/12/2026, 75 ciclos de 8 s, sonda cada 50 ms, `datos/2026-12-20_083627_tau_rho0.875.csv`).**
+
+- Con menos carga de sonda desaparece la subida lenta de la corrida 1. El retardo llega a una meseta de unos 12–15 ms entre 0,5 y 1 s después de la subida.
+- Fase baja: 1,37 ms. Fase alta: 14,0 ms de media. Ambas quedan por debajo de M/D/1 (2,5 y 17,5 ms), probablemente porque el generador en Python sale algo menos aleatorio que un Poisson ideal.
+- τ, con IC95 por remuestreo de ciclos, según la ventana de ajuste:
+
+| Ventana de ajuste tras la subida | K (ms) | τ (s) | IC95 de τ (s) |
+|---|---|---|---|
+| 0–1 s | 12,4 | 0,28 | 0,15–0,61 |
+| 0–2 s | 13,4 | 0,35 | 0,16–1,25 |
+| 0–4 s | 14,2 | 0,44 | 0,15–2,48 |
+
+- La cota inferior es estable (τ ≥ 0,15 s), pero la superior no. Unas pocas excursiones grandes de la cola (3 de 74 ciclos pasan de 150 ms) dominan la media al final de la mitad alta.
+- Lectura: τ está entre 0,15 y 0,6 s; la estimación central es 0,3–0,45 s. Es compatible con el rango 0,1–0,3 s del informe de lazo abierto, pero el peor caso de 0,3 s que usaba el barrido no es conservador.
+- Para acotar la cota superior hacen falta más ciclos (unos 300) o un estimador robusto (mediana por bin).
+
+**Efecto en el lazo** (`sim/lazo`, `make tau-medido`; asentamiento tras una ráfaga del 50 %, regulador por ventana):
+
+| ρ | τ = 0,3 s, ráfaga 500 | τ = 0,45 s, ráfaga 500 | τ = 0,45 s, ráfaga por defecto |
+|---|---|---|---|
+| 0,80 | 2,59 s | 3,22 s | 4,21 s |
+| 0,85 | 2,62 s | 3,76 s | 4,17 s |
+
+- Si τ ≈ 0,45 s, ρ_max = 0,85 ya no deja 1,5 s al monitor: hace falta ρ_max = 0,80 con ráfaga pequeña.
+- Si τ ≈ 0,3 s, ρ_max = 0,85 se sostiene.
+- La decisión sobre ρ_max depende de cerrar τ.

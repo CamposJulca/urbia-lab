@@ -64,9 +64,10 @@ double hmax(int reg,double rho0,double tau,double Da,double k,double Tend){
   return lo; }
 static void uso(const char *p){
   fprintf(stderr,
-    "Uso: %s [-s S] [-b B] [-a nombre=Da ...]\n"
+    "Uso: %s [-s S] [-b B] [-t tau1,tau2,...] [-a nombre=Da ...]\n"
     "  -s S   escala de la cola en s (d_s = S*rho/(1-rho)); banco 0.0016, enlace lento 0.16\n"
     "  -b B   buffer en s; banco 0.2, enlace lento 20\n"
+    "  -t     constantes de tiempo de la planta en s (por defecto 0.1,0.2,0.3)\n"
     "  -a     actuador con su retardo en s, p. ej. -a OVS_medido=0.129 (se repite)\n"
     "Sin -a usa los seis escenarios de Kuzniar 2018 del informe.\n"
     "Salida: CSV por stdout.\n", p);
@@ -74,11 +75,15 @@ static void uso(const char *p){
 
 int main(int argc,char**argv){
   const char *an[16]; double ad[16]; int na=0; int opt;
+  double taus[8]={0.1,0.2,0.3}; int nt=3;
   static char buf[16][64];
-  while((opt=getopt(argc,argv,"s:b:a:h"))!=-1){
+  while((opt=getopt(argc,argv,"s:b:t:a:h"))!=-1){
     switch(opt){
       case 's': S_=atof(optarg); break;
       case 'b': B=atof(optarg); break;
+      case 't': { nt=0; char *s=optarg;
+        while(*s && nt<8){ taus[nt++]=strtod(s,&s); if(*s==',') s++; else break; }
+        if(nt==0){ uso(argv[0]); return 2; } break; }
       case 'a': { if(na>=15){ fprintf(stderr,"maximo 15 actuadores\n"); return 2; }
         char *eq=strchr(optarg,'='); if(!eq){ uso(argv[0]); return 2; }
         size_t n=(size_t)(eq-optarg); if(n>=sizeof buf[0]) n=sizeof buf[0]-1;
@@ -92,15 +97,15 @@ int main(int argc,char**argv){
     for(na=0;na<6;na++){ an[na]=dn[na]; ad[na]=dd[na]; }
   }
   /* El primer actuador da la ganancia de referencia k_crit_A (columna h_max_kA). */
-  double rhos[]={0.5,0.6,0.7,0.75,0.8,0.85,0.875,0.9,0.925,0.95}; double taus[]={0.1,0.2,0.3};
+  double rhos[]={0.5,0.6,0.7,0.75,0.8,0.85,0.875,0.9,0.925,0.95};
   printf("regulador,rho,tau,actuador,Da_s,k_crit_A,k_crit_act,h_max_kA,h_max_propia,t_asent_h50_propia_s,converge_h50_propia\n");
-  for(int reg=0;reg<2;reg++) for(int ir=0;ir<10;ir++) for(int it=0;it<3;it++){
+  for(int reg=0;reg<2;reg++) for(int ir=0;ir<10;ir++) for(int it=0;it<nt;it++){
     double rho=rhos[ir],tau=taus[it]; double kA=kcrit(reg,rho,tau,ad[0],200);
     for(int ia=0;ia<na;ia++){ double Tend = (ad[ia]>5? 900:200) * (S_>0.01? 3:1);
       double kc = ia==0? kA : kcrit(reg,rho,tau,ad[ia],Tend);
       double hA=hmax(reg,rho,tau,ad[ia],0.5*kA,Tend);
       double hp=hmax(reg,rho,tau,ad[ia],0.5*kc,Tend); double ts; int c=sim(reg,rho,tau,ad[ia],0.5*kc,0.5,Tend,&ts);
-      printf("%s,%.3f,%.1f,%s,%.3f,%.4g,%.4g,%.3f,%.3f,%.2f,%d\n", reg==0?"tasa":"ventana",rho,tau,an[ia],ad[ia],kA,kc,hA,hp,c?ts:-1,c);
+      printf("%s,%.3f,%.3g,%s,%.3f,%.4g,%.4g,%.3f,%.3f,%.2f,%d\n", reg==0?"tasa":"ventana",rho,tau,an[ia],ad[ia],kA,kc,hA,hp,c?ts:-1,c);
       fflush(stdout);} }
   return 0;
 }

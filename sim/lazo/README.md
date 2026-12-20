@@ -18,6 +18,7 @@ Para cada regulador, utilización ρ ∈ [0,5; 0,95], τ ∈ {0,1; 0,2; 0,3} s y
 make lazo
 ./lazo -s 0.0016 -b 0.2 -a A_medidor=0.001 -a OVS_medido_129ms=0.129 > salida.csv
 make lazo_dt05   # misma simulación con paso de 0,5 ms, para comprobar convergencia
+./lazo -t 0.15,0.3,0.45,0.6 ...   # otras constantes de tiempo de la planta
 ```
 
 `resultados/` guarda los barridos usados en el informe del 19/12/2026. La integración continua comprueba que `barrido_ovs_banco.csv` se reproduce bit a bit.
