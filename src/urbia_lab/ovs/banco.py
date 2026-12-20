@@ -26,6 +26,20 @@ def _run(args: list[str], check: bool = True) -> str:
     return res.stdout
 
 
+def _existe_interfaz(nombre: str) -> bool:
+    return os.path.exists(f"/sys/class/net/{nombre}")
+
+
+def _esperar_que_no_existan(nombres: tuple[str, ...], limite_s: float = 5.0) -> None:
+    """Espera a que el kernel termine de borrar las interfaces (se hace de forma asíncrona)."""
+    fin = time.monotonic() + limite_s
+    while any(_existe_interfaz(n) for n in nombres):
+        if time.monotonic() > fin:
+            quedan = [n for n in nombres if _existe_interfaz(n)]
+            raise RuntimeError(f"No se pudieron borrar las interfaces {quedan}.")
+        time.sleep(0.1)
+
+
 @dataclass(frozen=True)
 class Medidor:
     """Configuración de un medidor OpenFlow con banda de descarte.
@@ -139,8 +153,14 @@ class Banco:
                 p.kill()
         self._procs.clear()
         _run(["ovs-vsctl", "--if-exists", "del-br", PUENTE], check=False)
+        # Borrar el extremo de cada veth que queda en el espacio raíz elimina el par completo.
+        # Si solo se borra el netns, el kernel destruye las veth de forma asíncrona y un
+        # montaje inmediato puede encontrar "uv2" todavía presente.
+        for v in (V1P, V2P):
+            _run(["ip", "link", "del", v], check=False)
         for ns in (NS1, NS2):
             _run(["ip", "netns", "del", ns], check=False)
+        _esperar_que_no_existan((V1, V1P, V2, V2P))
 
     # -- operación ---------------------------------------------------------
     def fijar_medidor(self, m: Medidor) -> None:

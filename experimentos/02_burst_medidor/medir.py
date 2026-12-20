@@ -31,13 +31,19 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repeticiones", type=int, default=10)
     ap.add_argument("--tasa-udp", default="50M", help="tasa ofrecida por iperf3")
+    ap.add_argument(
+        "--rafagas",
+        default=",".join("def" if b is None else str(b) for b in RAFAGAS),
+        help="lista de burst_size en kbit separados por coma; 'def' = valor por defecto de OVS",
+    )
     a = ap.parse_args()
+    rafagas = [None if x.strip() == "def" else int(x) for x in a.rafagas.split(",")]
 
     salida = ruta_salida(AQUI / "datos", "burst")
-    guardar_metadatos(salida, vars(a) | {"alta_kbps": ALTA, "baja_kbps": BAJA, "rafagas_kbits": RAFAGAS})
-    barra = Barra(2 * a.repeticiones * len(RAFAGAS))
+    guardar_metadatos(salida, vars(a) | {"alta_kbps": ALTA, "baja_kbps": BAJA, "rafagas_kbits": rafagas})
+    barra = Barra(2 * a.repeticiones * len(rafagas))
     with EscritorCSV(salida, Cambio.__dataclass_fields__) as w:
-        for burst in RAFAGAS:
+        for burst in rafagas:
             # Un banco por ráfaga: OVS puede rechazar cambiar las banderas de un medidor existente.
             with Banco(Medidor(ALTA, burst), tasa_udp=a.tasa_udp) as b:
                 for r in range(a.repeticiones):
