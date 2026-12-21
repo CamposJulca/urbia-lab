@@ -50,4 +50,33 @@ sudo python3 experimentos/05_ganancia_ruido/medir.py      # ~13 min, 8 configura
 python3 sim/ruido/modelo_ruido.py                         # predicciones del modelo
 ```
 
-**Resultado.** Pendiente.
+## Resultado (20/12/2026, `datos/2026-12-20_201556_lazo.csv`)
+
+| Regulador | k | Filtro | d/d_ref banco (modelo) | r en su mínimo, banco (modelo) | r medio |
+|---|---|---|---|---|---|
+| Tasa | 1 | — | 1,31 (1,06) | 13 % (1 %) | 0,121 |
+| Tasa | 2 | — | 1,51 (1,32) | 20 % (8 %) | 0,124 |
+| Tasa | 4 | — | 1,92 (2,24) | 30 % (25 %) | 0,146 |
+| Ventana | 1 | — | 1,28 (1,05) | 10 % (1 %) | 0,115 |
+| Ventana | 2 | — | 1,38 (1,11) | 18 % (2 %) | 0,128 |
+| Ventana | 4 | — | 1,81 (1,31) | 32 % (10 %) | 0,140 |
+| Tasa | 2 | 0,3 | 1,67 (1,26) | 29 % (17 %) | 0,116 |
+| Ventana | 2 | 0,3 | 1,25 (1,07) | 17 % (2 %) | 0,101 |
+
+![Ganancia frente a desempeño, banco y modelo](ganancia_ruido_banco_modelo.png)
+
+**Contraste con las predicciones.**
+- **Se cumple la tendencia.** Bajar k acerca el lazo a la referencia y reduce la saturación, de forma monótona, en los dos reguladores. Entre k = 4 y k = 1 el retardo medio pasa de 1,9 a 1,3 veces d_ref, y el tiempo en el mínimo de 30 % a 10–13 %.
+- **En parte.** Con k = 1 el lazo ya no está en el ciclo límite del 04, pero no llega a la referencia: queda en 1,3 veces d_ref, con 10–13 % de saturación, frente al 1 % del modelo. El banco es más difícil que el modelo con el mismo ruido medido.
+- **Refutada:** "con k = 4 el de ventana resiste y el de tasa no". En el banco los dos se comportan igual: 1,81 y 1,92 veces d_ref, 32 % y 30 % de saturación. La ventaja de la ventana que muestran la simulación determinista y el modelo con ruido no aparece en el banco.
+- **Se cumple:** el filtro exponencial no cambia la conclusión. Ayuda un poco a la ventana (1,25) y empeora la tasa (1,67).
+
+**Lectura.**
+- La ganancia utilizable la fija el ruido del sensor, no el margen de estabilidad determinista. Aun con k = 0,07–0,1 de la crítica, el integrador satura contra su mínimo el 10 % del tiempo y el retardo medio queda 30 % por encima de la referencia.
+- La tasa media se queda en 0,12, por debajo de la de equilibrio (0,2), aunque el retardo supera la referencia. El punto de operación real del banco no es el del modelo, y la saturación en el mínimo sesga la media del retardo hacia arriba.
+- **Para la recomendación del regulador:** la preferencia por la ventana venía de la simulación determinista. En el banco no se sostiene. No se debe presentar la ventana como necesaria hasta tener evidencia del banco que la respalde.
+
+**Siguiente paso.**
+- Medir la curva d(ρ) real del banco para fijar d_ref en un punto alcanzable.
+- Dar al sensor más acuses por muestra (Ts mayor o más telemetría).
+- Probar un integrador que no acumule mientras está saturado (integración condicional).
