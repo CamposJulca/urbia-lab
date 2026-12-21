@@ -44,4 +44,30 @@ el sustrato real y no solo en simulación.
 sudo python3 experimentos/04_lazo_cerrado/medir.py        # ~9 min, 4 configuraciones de 2 min
 ```
 
-**Resultado.** Pendiente.
+## Resultado (20/12/2026, `datos/2026-12-20_194426_lazo.csv`)
+
+| Regulador | k | d medio (ms) | d / d_ref | CV de d | r medio | Tiempo con r en su mínimo | Periodo dominante |
+|---|---|---|---|---|---|---|---|
+| Tasa | ½ k_crit | 23,8 | 1,98 | 1,03 | 0,149 | 36 % | 2,7 s |
+| Ventana | ½ k_crit | 25,2 | 2,10 | 1,09 | 0,171 | 39 % | 1,4 s |
+| Tasa | 1,5 k_crit | 31,1 | 2,59 | 0,93 | 0,213 | 52 % | 1,5 s |
+| Ventana | 1,5 k_crit | 32,4 | 2,70 | 0,94 | 0,253 | 53 % | 1,4 s |
+
+![Traza del lazo en el banco](lazo_banco_traza.png)
+
+**Contraste con las predicciones.**
+1. **Refutada.** Con ½ k_crit ninguno de los dos reguladores se queda cerca de la referencia. El retardo medio duplica d_ref. La tasa salta entre su mínimo (36–39 % del tiempo) y picos de 0,4–0,6: es un ciclo límite con saturación, no un equilibrio.
+2. **En parte.** Con 1,5 k_crit todo empeora: más saturación (52–53 %) y retardo medio 2,6–2,7 veces d_ref. El periodo dominante, 1,4–1,5 s, es cercano al 1,2 s predicho. Pero el regulador por ventana ya oscilaba con ese periodo con ½ k_crit.
+3. **No se puede decidir.** Seis ráfagas por configuración no se distinguen del ruido del lazo.
+
+**Lectura.**
+- El modelo de fluido supone un sensor exacto, y aquí no lo es. Cada muestra de d sale de unos 5 acuses en 0,1 s, a través de una cola M/D/1 cuya dispersión es del orden de su media: el CV de d es cercano a 1.
+- El error e = d/d_ref − 1 está acotado por abajo (−1) pero no por arriba: el 16–27 % de las muestras tiene e > 3. Cada una de esas muestras lleva al integrador contra su mínimo, y la integral deja de forzar que la media de d sea d_ref.
+- Resultado: la ganancia que la simulación determinista declara segura produce, en el banco, un ciclo límite ruidoso con saturación.
+- Para H2: la región de atracción calculada con un sensor ideal no basta. El ruido de observar a través del mismo transporte cambia el comportamiento del lazo. Es un hallazgo a favor de la tesis, porque el análisis clásico no lo ve, y una advertencia para el diseño del regulador.
+
+**Siguiente paso (mini trabajo 05).**
+- Filtrar el sensor: mediana de la ventana o promedio exponencial con constante del orden de τ.
+- Usar un error simétrico: e = ln(d/d_ref).
+- Barrer k en el banco para encontrar la ganancia crítica real y compararla con la de la simulación.
+- Agregar ruido de medición a `sim/lazo` y comprobar si reproduce el ciclo límite.
