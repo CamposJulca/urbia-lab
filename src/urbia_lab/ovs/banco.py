@@ -75,6 +75,7 @@ class Banco:
     medidor_inicial: Medidor | None = None
     tasa_udp: str = "50M"
     iperf: bool = True
+    puerto_medido: int | None = None  # si se da, solo el UDP a ese puerto pasa por el medidor
     _procs: list[subprocess.Popen] = field(default_factory=list, init=False)
 
     # -- montaje -----------------------------------------------------------
@@ -113,7 +114,10 @@ class Banco:
         _run(["ovs-ofctl", *OF, "del-flows", PUENTE])
         if self.medidor_inicial is not None:
             _run(["ovs-ofctl", *OF, "add-meter", PUENTE, self.medidor_inicial.spec()])
-            _run(["ovs-ofctl", *OF, "add-flow", PUENTE, f"in_port={p1},udp,actions=meter:1,output:{p2}"])
+            filtro = f"in_port={p1},udp"
+            if self.puerto_medido is not None:
+                filtro += f",tp_dst={self.puerto_medido}"
+            _run(["ovs-ofctl", *OF, "add-flow", PUENTE, f"priority=10,{filtro},actions=meter:1,output:{p2}"])
         _run(["ovs-ofctl", *OF, "add-flow", PUENTE, "priority=0,actions=NORMAL"])
 
     def _arrancar_trafico(self) -> None:
@@ -169,6 +173,10 @@ class Banco:
         _esperar_que_no_existan((V1, V1P, V2, V2P))
 
     # -- operación ---------------------------------------------------------
+    def retardar_retorno(self, ms: float) -> None:
+        """Retardo fijo en el sentido h2 -> h1 (los acuses), sin cola: emula el RTT base T0."""
+        _run(["tc", "qdisc", "replace", "dev", V1P, "root", "netem", "delay", f"{ms}ms"])
+
     def limitar_enlace(self, tasa_kbit: int, cola_bytes: int = 200_000) -> None:
         """Convierte la salida hacia h2 en un cuello de botella con cola FIFO.
 
