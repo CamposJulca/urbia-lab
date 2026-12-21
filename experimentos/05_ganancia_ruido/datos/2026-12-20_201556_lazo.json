@@ -1,0 +1,60 @@
+{
+  "fecha": "2026-12-20T20:15:56",
+  "kernel": "6.12.117-1-MANJARO",
+  "python": "3.14.10",
+  "ovs": "ovs-vsctl (Open vSwitch) 4.0.0",
+  "iperf3": "iperf 3.22.1 (cJSON 1.7.15)",
+  "parametros": {
+    "duracion": 90,
+    "capacidad_kbit": 1000,
+    "rho_fondo": 0.65,
+    "t0_ms": 50,
+    "d_ref_s": 0.012,
+    "k_critica": {
+      "tasa": 9.78,
+      "ventana": 13.46
+    },
+    "configuraciones": [
+      [
+        "tasa",
+        1.0,
+        1.0
+      ],
+      [
+        "ventana",
+        1.0,
+        1.0
+      ],
+      [
+        "tasa",
+        2.0,
+        1.0
+      ],
+      [
+        "ventana",
+        2.0,
+        1.0
+      ],
+      [
+        "tasa",
+        4.0,
+        1.0
+      ],
+      [
+        "ventana",
+        4.0,
+        1.0
+      ],
+      [
+        "tasa",
+        2.0,
+        0.3
+      ],
+      [
+        "ventana",
+        2.0,
+        0.3
+      ]
+    ]
+  }
+}
