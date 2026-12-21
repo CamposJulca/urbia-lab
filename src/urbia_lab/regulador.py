@@ -5,11 +5,15 @@ Todas las tasas son fracciones de la capacidad del enlace; los retardos, en segu
 * Por tasa:    x es la tasa;               r = x.
 * Por ventana: x son los mensajes en vuelo; r = x / (T0 + d).
 
-En cada muestra del sensor:  e = d/d_ref − 1,  x ← x − k·Ts·e·escala,  con recorte (antiwindup).
+En cada muestra del sensor:  x ← x − k·Ts·e·escala,  con recorte (antiwindup), y el error es
+
+* lineal: e = d/d_ref − 1   (el de la simulación; acotado por abajo en −1, sin cota por arriba)
+* log:    e = ln(d/d_ref)   (simétrico; cerca de d_ref coincide con el lineal)
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -24,10 +28,14 @@ class Regulador:
     r_min: float = 0.001
     r_max: float = 1.0
     d_max: float = 1.6  # buffer, para el tope de la ventana
+    error: str = "lineal"  # "lineal" o "log"
+    d_min: float = 0.0005  # piso de d para el error logarítmico (s)
 
     def __post_init__(self) -> None:
         if self.tipo not in ("tasa", "ventana"):
             raise ValueError("tipo debe ser 'tasa' o 'ventana'")
+        if self.error not in ("lineal", "log"):
+            raise ValueError("error debe ser 'lineal' o 'log'")
         self.x = self.equilibrio()
 
     def equilibrio(self) -> float:
@@ -43,7 +51,10 @@ class Regulador:
 
     def paso(self, d_medido: float) -> float:
         """Actualiza el estado con una muestra del retardo y devuelve el nuevo x."""
-        e = d_medido / self.d_ref - 1
+        if self.error == "lineal":
+            e = d_medido / self.d_ref - 1
+        else:
+            e = math.log(max(d_medido, self.d_min) / self.d_ref)
         self.x -= self.k * self.ts * e * self._escala()
         lo, hi = self._limites()
         self.x = min(max(self.x, lo), hi)

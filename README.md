@@ -17,6 +17,7 @@ src/urbia_lab/          paquete Python (sin dependencias externas)
   regulador.py          reguladores integrales por tasa y por ventana (iguales a sim/lazo)
   telemetria.py         emisor regulado con acuses (sensor) y eco, para el lazo cerrado
 sim/lazo/               simulación en C del lazo cerrado (dos reguladores, varios actuadores)
+sim/ruido/              el mismo lazo con sensor ruidoso (Python), para el 04 y el 05
 experimentos/NN_*/      un mini trabajo por carpeta: guion, datos y README con el resultado
 tests/                  pruebas de las funciones puras (pytest)
 ```
@@ -29,6 +30,7 @@ tests/                  pruebas de las funciones puras (pytest)
 | 02 | ¿Ese desfase al bajar lo fija el tamaño de ráfaga del medidor? | Hecho (19/12/2026): sí, desfase ≈ ráfaga / exceso de carga (R² = 0,999) |
 | 03 | ¿Cuánto vale la constante de tiempo τ de la planta? | Hecho (20/12/2026): τ = 0,28 s, IC95 0,18–0,44 s (223 subidas) |
 | 04 | ¿El lazo cerrado se comporta en el banco como en la simulación? | Hecho (20/12/2026): no; el ruido del sensor produce un ciclo límite con saturación |
+| 05 | ¿Hasta qué ganancia funciona el lazo con el sensor ruidoso? | Guion y predicciones listos; falta correrlo |
 
 ## Requisitos
 

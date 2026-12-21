@@ -6,7 +6,7 @@ Dos procesos, cada uno en su espacio de red:
 * ``emisor`` (h1): envía mensajes de 625 B con llegadas de Poisson a una tasa ofrecida alta; el medidor 1
   de OVS los recorta a la tasa que ordena el regulador. Los acuses dan el RTT de cada mensaje: el sensor
   observa a través del mismo transporte que el regulador modifica. Cada Ts calcula
-  d = media(RTT de la ventana) − T0, da un paso del regulador y ordena la nueva tasa al medidor
+  d = media (o mediana) del RTT de la ventana − T0, da un paso del regulador y ordena la nueva tasa al medidor
   con ``ovs-ofctl mod-meter`` (el actuador real).
 
 Cada ``perturbar_cada`` s multiplica el estado del regulador por ``factor`` (ráfaga de telemetría).
@@ -19,6 +19,7 @@ import argparse
 import csv
 import random
 import socket
+import statistics
 import struct
 import subprocess
 import sys
@@ -48,7 +49,7 @@ def _orden_medidor(puente: str, kbit: int, burst_kbit: int) -> None:
 
 
 def emisor(a: argparse.Namespace) -> None:
-    reg = Regulador(a.regulador, a.k, a.d_ref, t0=a.t0, ts=a.ts, req=a.req)
+    reg = Regulador(a.regulador, a.k, a.d_ref, t0=a.t0, ts=a.ts, req=a.req, error=a.error)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.settimeout(0.05)
     relleno = b"\x00" * (a.carga_util - CAB.size)
@@ -87,6 +88,7 @@ def emisor(a: argparse.Namespace) -> None:
     proximo_paso = t_ini + a.ts
     proxima_perturbacion = t_ini + a.perturbar_cada
     d = a.d_ref
+    filtrado = a.d_ref
     while time.perf_counter() < fin:
         time.sleep(max(proximo_paso - time.perf_counter(), 0))
         proximo_paso += a.ts
@@ -94,8 +96,10 @@ def emisor(a: argparse.Namespace) -> None:
             muestra, rtts[:] = list(rtts), []
         perturbado = 0
         if muestra:
-            d = max(sum(muestra) / len(muestra) - a.t0, 0.0)
-            reg.paso(d)
+            valor = statistics.median(muestra) if a.sensor == "mediana" else statistics.fmean(muestra)
+            d = max(valor - a.t0, 0.0)
+            filtrado = a.ewma * d + (1 - a.ewma) * filtrado  # ewma = 1: sin filtro
+            reg.paso(filtrado)
         if time.perf_counter() >= proxima_perturbacion:
             reg.perturbar(a.factor)
             proxima_perturbacion += a.perturbar_cada
@@ -138,6 +142,16 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--perturbar-cada", type=float, default=20)
     m.add_argument("--factor", type=float, default=1.5)
     m.add_argument("--semilla", type=int, default=2026)
+    m.add_argument(
+        "--sensor",
+        choices=["media", "mediana"],
+        default="media",
+        help="cómo se resume el RTT de los acuses de cada Ts",
+    )
+    m.add_argument("--error", choices=["lineal", "log"], default="lineal")
+    m.add_argument(
+        "--ewma", type=float, default=1.0, help="peso de la muestra nueva en el filtro (1 = sin filtro)"
+    )
     a = ap.parse_args(argv)
     if a.modo == "eco":
         eco(a.puerto)
